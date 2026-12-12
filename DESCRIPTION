@@ -22,6 +22,7 @@ Config/testthat/edition: 3
 Remotes: 
     SATVILab/UtilsCytoRSV
 Imports: 
+    ConsensusClusterPlus,
     FlowSOM,
     flowCore,
     tibble,

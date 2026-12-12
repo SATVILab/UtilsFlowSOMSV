@@ -20,14 +20,18 @@ test_that("seeded FlowSOM refits reproduce on a small grid", {
   set.seed(3)
   x <- cbind(A = rnorm(300), B = rnorm(300))
   fit <- FlowSOM::FlowSOM(x, colsToUse = colnames(x), xdim = 4, ydim = 4,
-                          rlen = 3, nClus = 2, scale = FALSE, seed = 3)
-  run <- function() calc_cluster_stability(x, fit, FALSE, 5, 3, colnames(x), 2)
+                          rlen = 3, nClus = 3, scale = FALSE, seed = 3)
+  run <- function() calc_cluster_stability(x, fit, FALSE, 5, 3, colnames(x), 3)
   before <- .Random.seed
   result <- run()
   expect_identical(.Random.seed, before)
   expect_identical(result, run())
-  expect_equal(lengths(result$stability_sample), c(3L, 3L))
+  expect_equal(lengths(result$stability_sample), c(3L, 3L, 3L))
   expect_true(all(result$stability_mean >= 0 & result$stability_mean <= 1))
-  expect_error(calc_cluster_stability(x[300:1, ], fit, FALSE, 5, 3, colnames(x), 2),
+  # Coarsen a three-way reference to exercise the two-way bootstrap.
+  fit$metaclustering <- pmin(as.integer(fit$metaclustering), 2L)
+  two <- calc_cluster_stability(x, fit, FALSE, 7, 2, colnames(x), 2)
+  expect_true(all(is.finite(two$stability_mean)))
+  expect_error(calc_cluster_stability(x[300:1, ], fit, FALSE, 5, 3, colnames(x), 3),
                "original cell order")
 })

@@ -61,6 +61,15 @@ calc_cluster_stability <- function(fs,
     ))
     labels <- if (n_cluster == 1L) {
       rep.int(1L, nrow(fit$map$codes))
+    } else if (n_cluster == 2L) {
+      # A maxK of two drops the tracking plot matrix in ConsensusClusterPlus.
+      # Request the extra cut, but use only the two-cluster assignment.
+      cc <- suppressMessages(ConsensusClusterPlus::ConsensusClusterPlus(
+        t(fit$map$codes), maxK = 3L, reps = 100L, pItem = 0.9, pFeature = 1,
+        title = tempdir(), plot = "pdf", verbose = FALSE, clusterAlg = "hc",
+        distance = "euclidean", seed = sample.int(.Machine$integer.max, 1L)
+      ))
+      cc[[2L]]$consensusClass
     } else {
       FlowSOM::metaClustering_consensus(
         fit$map$codes, k = n_cluster, seed = sample.int(.Machine$integer.max, 1L)
