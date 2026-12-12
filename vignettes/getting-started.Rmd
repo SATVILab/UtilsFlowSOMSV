@@ -19,6 +19,16 @@ knitr::opts_chunk$set(
 
 UtilsFlowSOMSV provides utility functions for assessing FlowSOM clustering output. FlowSOM is a popular algorithm for clustering flow cytometry data using self-organizing maps. This package currently focuses on calculating **cluster stability** to help researchers assess the robustness and reliability of their clustering results.
     
+## What counts as overlap?
+
+Training samples cells with replacement. For scoring, each sampled cell
+counts once, even if drawn repeatedly. Cells outside the draw are excluded
+from both sets. For example, suppose the original sets are {A, B} and
+{C, D}, and the draw is A, A, B, C. If the refit groups A with C and puts
+B alone, the best match for {A, B} is {B}, with Jaccard overlap 1/2.
+The bootstrap keeps the original grid dimensions and training length.
+Preprocessing and scaling are fixed before resampling.
+
 ## Installation
 
 You can install the development version of UtilsFlowSOMSV from GitHub:

@@ -29,6 +29,16 @@ The main functionality of this package is to calculate **cluster stability** for
 
 - `calc_cluster_stability()`: Calculate cluster stability for each cluster using bootstrap resampling and Jaccard similarity coefficients.
 
+## What counts as overlap?
+
+Training samples cells with replacement. For scoring, each sampled cell
+counts once, even if drawn repeatedly. Cells outside the draw are excluded
+from both sets. For example, suppose the original sets are {A, B} and
+{C, D}, and the draw is A, A, B, C. If the refit groups A with C and puts
+B alone, the best match for {A, B} is {B}, with Jaccard overlap 1/2.
+The bootstrap keeps the original grid dimensions and training length.
+Preprocessing and scaling are fixed before resampling.
+
 ## Installation
 
 To install the released package with its Bioconductor dependencies, run

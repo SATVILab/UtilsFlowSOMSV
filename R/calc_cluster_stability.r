@@ -45,12 +45,20 @@ calc_cluster_stability <- function(fs,
     stop("Original cluster assignments must match the input cells and n_cluster.")
   }
 
+  if (!is.null(flowsom_orig$data) &&
+      !isTRUE(all.equal(input$data, flowsom_orig$data, check.attributes = FALSE))) {
+    stop("Use the original cell order, preprocessing and scaling.")
+  }
+  training <- flowsom_orig$map[c("xdim", "ydim", "rlen", "mst")]
+  training <- training[!vapply(training, is.null, logical(1))]
   samples <- matrix(NA_real_, nrow = n_cluster, ncol = boot)
   for (i in seq_len(boot)) {
     index <- sample.int(n, n, replace = TRUE)
     fit <- input
     fit$data <- input$data[index, , drop = FALSE]
-    fit <- FlowSOM::BuildSOM(fit, colsToUse = chnl, silent = TRUE)
+    fit <- do.call(FlowSOM::BuildSOM, c(
+      list(fsom = fit, colsToUse = chnl, silent = TRUE), training
+    ))
     labels <- if (n_cluster == 1L) {
       rep.int(1L, nrow(fit$map$codes))
     } else {
@@ -58,7 +66,9 @@ calc_cluster_stability <- function(fs,
         fit$map$codes, k = n_cluster, seed = sample.int(.Machine$integer.max, 1L)
       )
     }
-    samples[, i] <- .best_jaccard(original[index], labels[fit$map$mapping[, 1]], n_cluster)
+    samples[, i] <- .bootstrap_jaccard(
+      original, index, labels[fit$map$mapping[, 1]], n_cluster
+    )
   }
   means <- rowMeans(samples, na.rm = TRUE)
   means[is.nan(means)] <- NA_real_
@@ -79,4 +89,11 @@ calc_cluster_stability <- function(fs,
     if (counts[i] == 0) return(NA_real_)
     max(overlap[i, ] / union[i, ])
   }, numeric(1))
+}
+
+.bootstrap_jaccard <- function(original, index, refitted, k) {
+  # Draws have multiplicity for training. Set membership uses cell identities.
+  stopifnot(length(index) == length(refitted))
+  keep <- !duplicated(index)
+  .best_jaccard(original[index[keep]], refitted[keep], k)
 }

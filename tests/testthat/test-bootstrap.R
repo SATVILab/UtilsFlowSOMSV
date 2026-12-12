@@ -9,3 +9,25 @@ test_that("invalid inputs fail before fitting", {
   expect_error(calc_cluster_stability(boot = 1, n_cluster = 1.5), "positive")
   expect_error(calc_cluster_stability(boot = 1, n_cluster = 2, seed = NA), "seed")
 })
+
+test_that("draws retain their cell identity when scoring", {
+  expect_equal(.bootstrap_jaccard(c(1,1,2,2), c(1,1,2,3), c(1,1,2,1), 2), c(.5,.5))
+  expect_equal(.bootstrap_jaccard(c(1,2,1), c(2,2,2), c(1,1,1), 2), c(NA_real_,1))
+})
+
+test_that("seeded FlowSOM refits reproduce on a small grid", {
+  skip_if_not_installed("FlowSOM")
+  set.seed(3)
+  x <- cbind(A = rnorm(300), B = rnorm(300))
+  fit <- FlowSOM::FlowSOM(x, colsToUse = colnames(x), xdim = 4, ydim = 4,
+                          rlen = 3, nClus = 2, scale = FALSE, seed = 3)
+  run <- function() calc_cluster_stability(x, fit, FALSE, 5, 3, colnames(x), 2)
+  before <- .Random.seed
+  result <- run()
+  expect_identical(.Random.seed, before)
+  expect_identical(result, run())
+  expect_equal(lengths(result$stability_sample), c(3L, 3L))
+  expect_true(all(result$stability_mean >= 0 & result$stability_mean <= 1))
+  expect_error(calc_cluster_stability(x[300:1, ], fit, FALSE, 5, 3, colnames(x), 2),
+               "original cell order")
+})
