@@ -31,6 +31,24 @@ The main functionality of this package is to calculate **cluster stability** for
 
 ## Installation
 
+To install the released package with its Bioconductor dependencies, run
+
+```r
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+BiocManager::install("UtilsFlowSOMSV", site_repository = "https://satvilab.r-universe.dev")
+packageVersion("UtilsFlowSOMSV")
+```
+
+Each row describes one original cluster. Each bootstrap replicate refits
+a SOM on sampled cells and reports the largest Jaccard overlap with any
+refitted cluster. Labels can therefore change between fits. A missing
+original cluster gives `NA` for that replicate and the mean uses only
+observed replicates. Inspect `lengths(lapply(result$stability_sample, na.omit))`
+to check how many replicates contributed to each mean. Use identical cell
+order, channels and scaling for the original fit and stability calculation.
+
+### Development version
+
 You can install the development version of UtilsFlowSOMSV from [GitHub](https://github.com/) with:
 
 ``` r

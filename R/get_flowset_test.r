@@ -5,7 +5,7 @@
 #' @return A FlowSet of two samples.
 .get_flowset_test <- function() {
   if (!requireNamespace("flowWorkspaceData", quietly = TRUE)) {
-    BiocManager::install("flowWorkspaceData")
+    stop("Install flowWorkspaceData to use the example flowSet.")
   }
   if (!requireNamespace("UtilsCytoRSV", quietly = TRUE)) {
     stop("UtilsCytoRSV package is required for testing. Install from GitHub: SATVILab/UtilsCytoRSV")

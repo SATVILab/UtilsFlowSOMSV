@@ -33,7 +33,8 @@ Same as \code{colsToUse} for \code{FlowSOM::FlowSOM}.}
 Same meaning as \code{nClus} for \code{FlowSOM::FlowSOM}.}
 }
 \value{
-A \code{tibble::tibble} with the following three
+A tibble with cluster, stability_mean and stability_sample. Missing clusters
+have NA similarity and are excluded from the mean.
 }
 \description{
 Calculate cluster stability for each cluster

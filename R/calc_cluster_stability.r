@@ -10,8 +10,9 @@
 #' Same as \code{colsToUse} for \code{FlowSOM::FlowSOM}.
 #' @param n_cluster integer. Number of clusters.
 #' Same meaning as \code{nClus} for \code{FlowSOM::FlowSOM}.
-#' @return A \code{tibble::tibble} with the following three
-#' 
+#' @return A tibble with cluster, stability_mean and stability_sample. Missing clusters
+#' have NA similarity and are excluded from the mean.
+#'
 #' @export
 calc_cluster_stability <- function(fs,
                                    flowsom_orig,
@@ -21,107 +22,61 @@ calc_cluster_stability <- function(fs,
                                    chnl,
                                    n_cluster){
 
-  # clusters for each original data point
-  cluster_vec_orig <- as.numeric(
-    flowsom_orig$metaclustering[flowsom_orig$map$mapping[, 1]]
-   )
-
-  # process data for FlowSOM
-  # --------------------------
-  flowsom_input_orig <- FlowSOM::ReadInput(
-    input = fs,
-    pattern = ".fcs",
-    compensate = FALSE,
-    spillover = NULL,
-    transform = FALSE,
-    toTransform = NULL,
-    transformFunction = flowCore::logicleTransform(),
-    scale = scale,
-    silent = TRUE
-  )
-
-
-
-  stability_tbl_boot <- purrr::map_df(seq_len(boot), function(boot_ind) {
-
-    if (!is.null(seed)) set.seed(seed)
-
-    if (boot_ind %% 10 == 0) print(boot_ind)
-
-    # get bootstrap sample
-    flowsom_input_boot <- flowsom_input_orig
-    ind_vec <- sample(seq_len(nrow(flowsom_input_orig$data)),
-                      nrow(flowsom_input_orig$data),
-                      replace = TRUE)
-
-    flowsom_input_boot$data <- flowsom_input_orig$data[ind_vec, ]
-
-    # build SOM
-    flowsom_boot <- FlowSOM::BuildSOM(
-      fsom = flowsom_input_boot,
-      colsToUse = chnl,
-      silent = TRUE,
-      importance = NULL
-    )
-
-    # build mst
-    flowsom_boot <- FlowSOM::BuildMST(
-      flowsom_boot,
-      silent = TRUE
-    )
-
-    # metaclustering
-    cluster_lab_vec <- FlowSOM::metaClustering_consensus(
-      data = flowsom_boot$map$codes,
-      k = n_cluster,
-      seed = if (!is.null(seed)) 2 * seed else NULL
-    )
-    # cluster for each cell
-    cluster_vec_boot <- cluster_lab_vec[flowsom_boot$map$mapping[, 1]]
-
-    # clusters for each observations
-    cluster_vec_orig_in_boot <- cluster_vec_orig[ind_vec]
-    results_mat <- matrix(rep(-1, n_cluster^2), nrow = n_cluster)
-    for (i in seq_len(n_cluster)) {
-      for (j in seq_len(n_cluster)) {
-        ind_orig <- which(cluster_vec_orig_in_boot == i)
-        ind_boot <- which(cluster_vec_boot == j)
-        n_intersect <- length(intersect(ind_boot, ind_orig))
-        n_union <- length(union(ind_boot, ind_orig))
-        jacc_coef <- n_intersect / n_union
-        results_mat[i, j] <- jacc_coef
-      }
+  for (x in list(boot, n_cluster)) {
+    if (!is.numeric(x) || length(x) != 1L || !is.finite(x) ||
+        x < 1 || x > .Machine$integer.max || x != floor(x)) {
+      stop("boot and n_cluster must be positive integers.")
     }
-
-    results_vec <- vapply(
-      seq_len(n_cluster),
-      function(i) {
-        max(results_mat[i, , drop = TRUE])
-      },
-      numeric(1)
-    )
-
-    if (!is.null(seed)) seed <<- seed + 1
-
-    out_tbl <- data.frame(t(as.matrix(results_vec)))
-    colnames(out_tbl) <- paste0("cluster_", seq_len(n_cluster))
-    out_tbl
-  }) 
-
-  stability_vec_summary <- vapply(seq_len(n_cluster), function(i) {
-    mean(stability_tbl_boot[[i]])
-  }, numeric(1))
-
-  if (!requireNamespace("tibble", quietly = TRUE)) {
-    install.packages("tibble")
+  }
+  if (!is.null(seed)) {
+    if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) ||
+        abs(seed) > .Machine$integer.max || seed != floor(seed)) {
+      stop("seed must be NULL or an integer.")
+    }
+    withr::local_seed(seed)
+  }
+  mapping <- flowsom_orig$map$mapping[, 1]
+  original <- as.integer(flowsom_orig$metaclustering[mapping])
+  input <- FlowSOM::ReadInput(fs, compensate = FALSE, transform = FALSE,
+                              scale = scale, silent = TRUE)
+  n <- nrow(input$data)
+  if (!n || length(original) != n || anyNA(original) ||
+      !all(original %in% seq_len(n_cluster))) {
+    stop("Original cluster assignments must match the input cells and n_cluster.")
   }
 
+  samples <- matrix(NA_real_, nrow = n_cluster, ncol = boot)
+  for (i in seq_len(boot)) {
+    index <- sample.int(n, n, replace = TRUE)
+    fit <- input
+    fit$data <- input$data[index, , drop = FALSE]
+    fit <- FlowSOM::BuildSOM(fit, colsToUse = chnl, silent = TRUE)
+    labels <- if (n_cluster == 1L) {
+      rep.int(1L, nrow(fit$map$codes))
+    } else {
+      FlowSOM::metaClustering_consensus(
+        fit$map$codes, k = n_cluster, seed = sample.int(.Machine$integer.max, 1L)
+      )
+    }
+    samples[, i] <- .best_jaccard(original[index], labels[fit$map$mapping[, 1]], n_cluster)
+  }
+  means <- rowMeans(samples, na.rm = TRUE)
+  means[is.nan(means)] <- NA_real_
   tibble::tibble(
     cluster = seq_len(n_cluster),
-    stability_mean = stability_vec_summary,
-    stability_sample = lapply(seq_len(n_cluster), function(i) {
-      stability_tbl_boot[[i]]
-    })
+    stability_mean = means,
+    stability_sample = lapply(seq_len(n_cluster), function(j) samples[j, ])
   )
+}
 
+.best_jaccard <- function(original, refitted, k) {
+  levels <- seq_len(k)
+  overlap <- table(factor(original, levels), factor(refitted, levels))
+  if (sum(overlap) != length(original)) stop("Invalid refitted cluster assignments.")
+  counts <- rowSums(overlap)
+  union <- outer(counts, colSums(overlap), "+") - overlap
+  vapply(levels, function(i) {
+    if (counts[i] == 0) return(NA_real_)
+    max(overlap[i, ] / union[i, ])
+  }, numeric(1))
 }
