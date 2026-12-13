@@ -35,3 +35,10 @@ test_that("seeded FlowSOM refits reproduce on a small grid", {
   expect_error(calc_cluster_stability(x[300:1, ], fit, FALSE, 5, 3, colnames(x), 3),
                "original cell order")
 })
+
+test_that("invalid node indices cannot silently drop or reassign cells", {
+  for (i in c(-1, 0, 1.5, 3, NA_real_)) {
+    fit <- list(map = list(mapping = matrix(i)), metaclustering = 1:2)
+    expect_error(calc_cluster_stability(NULL, fit, FALSE, 1, 1, "A", 2), "node indices")
+  }
+})

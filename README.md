@@ -95,3 +95,7 @@ The output is a tibble with:
 - `cluster`: The cluster number
 - `stability_mean`: The mean Jaccard similarity across bootstrap samples (higher values indicate more stable clusters)
 - `stability_sample`: A list column containing individual stability values from each bootstrap iteration
+
+## Development
+
+Open the repository in a devcontainer using `ghcr.io/miguelrodo/devcontainers-main:v1.18.0`. Run `pak::local_install_deps(dependencies = NA)` for required packages. Install optional analysis and test dependencies separately. Use a Bioconductor release compatible with the active R version.

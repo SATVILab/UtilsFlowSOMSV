@@ -36,6 +36,10 @@ calc_cluster_stability <- function(fs,
     withr::local_seed(seed)
   }
   mapping <- flowsom_orig$map$mapping[, 1]
+  if (!is.numeric(mapping) || anyNA(mapping) ||
+      any(mapping < 1 | mapping > length(flowsom_orig$metaclustering) | mapping != floor(mapping))) {
+    stop("Original node indices must be positive integers in the fitted map.")
+  }
   original <- as.integer(flowsom_orig$metaclustering[mapping])
   input <- FlowSOM::ReadInput(fs, compensate = FALSE, transform = FALSE,
                               scale = scale, silent = TRUE)
